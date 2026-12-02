@@ -1,0 +1,17 @@
+apiVersion: remediator.harin-singh.dev/v1
+kind: RemediationPolicy
+metadata:
+  labels:
+    app.kubernetes.io/name: workload-remediator
+    app.kubernetes.io/managed-by: kustomize
+  name: crashloop-annotate
+spec:
+  # Namespaces this policy watches. Omit the list (or use []) to watch every
+  # namespace except kube-system, kube-public, and kube-node-lease.
+  namespaces:
+    - remediator-demo
+  # How long a pod must stay in CrashLoopBackOff before we annotate it.
+  # 1 minute keeps the demo short; production policies are usually longer.
+  waitMinutes: 1
+  # This version only implements "annotate". It never deletes or restarts pods.
+  action: annotate

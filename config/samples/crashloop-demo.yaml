@@ -1,0 +1,23 @@
+# Deliberately crashing pod for the local demo.
+# Apply this after `make install run`, together with remediator_v1_remediationpolicy.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: remediator-demo
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: crashloop-demo
+  namespace: remediator-demo
+  labels:
+    app: crashloop-demo
+spec:
+  restartPolicy: Always
+  containers:
+    - name: boom
+      image: busybox:1.36
+      command:
+        - sh
+        - -c
+        - echo "this container is supposed to crash"; exit 1
