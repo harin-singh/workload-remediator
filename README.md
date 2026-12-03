@@ -4,7 +4,7 @@ A small Kubernetes controller that watches for pods stuck in `CrashLoopBackOff` 
 
 The custom resource is cluster-scoped `RemediationPolicy` (`remediator.harin-singh.dev/v1`, short name `rempol`).
 
-This repo is intentionally tiny: one API, one reconciler, one action (`annotate`). The goal is a controller you can read end-to-end, run locally, and explain.
+This repo is intentionally tiny: one API, one reconciler, one action (`annotate`). The goal is a controller thats easy to read end-to-end, run locally, and explain.
 
 ## When to use this vs Kyverno or managed add-ons
 
@@ -12,7 +12,7 @@ Kyverno (and Gatekeeper) shine at **admission time**: they allow, deny, or mutat
 
 This controller exists for **ongoing watch-and-remediate**. CrashLoopBackOff is not an admission event; it appears later, in `pod.status`. A reconciler can notice that, wait, and act.
 
-Managed add-ons (for example cluster autoscaler, managed node repair, or vendor "self-healing" features) operate at a different layer — nodes, ASGs, or the control plane itself. They will not stamp a policy-specific annotation on *your* crash-looping workload.
+Managed add-ons (for example cluster autoscaler, managed node repair, or vendor "self-healing" features) operate at a different layer — nodes, ASGs, or the control plane itself.
 
 Use Kyverno to stop bad specs from entering the cluster. Use a controller like this when the object was valid at admission and then became unhealthy at runtime. A production remediator would grow more actions (delete, capture logs, page someone); this version only flags.
 
@@ -37,23 +37,23 @@ controller-runtime Manager
               └─ update status, then requeue
 ```
 
-**Reconcile loop, one sentence at a time:**
+**Reconcile loop:**
 
 1. Kubernetes tells the manager "this policy (or a pod it cares about) changed."
 2. Reconcile loads the policy. If it is gone, we stop.
 3. We list pods in the selected namespaces.
-4. For each pod we call `EvaluatePod` — no API calls, just data in / decision out.
+4. For each pod it calls `EvaluatePod` — no API calls, just data in / decision out.
 5. If we have never seen this crash loop, we write `crashloop-observed-at` and requeue when `waitMinutes` is up.
 6. If the wait has passed and the pod is not already flagged, we write `flagged-at` and `flagged-reason`.
-7. We count flagged pods, write status, and requeue (either at the next wait deadline or in 30 seconds).
+7. counts flagged pods, write status, and requeue (either at the next wait deadline or in 30 seconds).
 
 Idempotency: if the annotation we would write is already there, we skip the patch. Running Reconcile twice with the same cluster state changes nothing the second time.
 
-We do **not** use finalizers or owner references. This controller does not create child objects and does not need to block policy deletion. Annotations are left in place if you delete the policy (a production follow-up could clean them up).
+This controller does not create child objects and does not need to block policy deletion. Annotations are left in place if you delete the policy (a production follow-up could clean them up).
 
 ## Quick start
 
-You need Go 1.26+, `kubectl`, and a cluster kubeconfig. Kind or a Talos Docker cluster both work. The controller runs **on your laptop** and talks to the cluster (`make run`); you do not have to build an image for the demo.
+You need Go 1.26+, `kubectl`, and a cluster kubeconfig. Kind or a Talos Docker cluster both work. The controller runs **on your laptop** and talks to the cluster (`make run`); build image non needed for the demo.
 
 ```bash
 # Kind
@@ -61,9 +61,9 @@ kind create cluster --name remediator-demo
 kubectl cluster-info
 
 # Or Talos in Docker (instead of kind)
-#   talosctl cluster create
-#   talosctl kubeconfig ./talos.kubeconfig
-#   export KUBECONFIG=$PWD/talos.kubeconfig
+ talosctl cluster create
+ talosctl kubeconfig ./talos.kubeconfig
+ export KUBECONFIG=$PWD/talos.kubeconfig
 
 # Install the CRD, then run the controller against the current kubeconfig.
 make install run
